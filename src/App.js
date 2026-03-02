@@ -1,7 +1,7 @@
 import './App.css';
 import csLogo from './assets/cs-logo.jpg';
 
-import { BrowserRouter, Routes, Route, NavLink, Outlet, useNavigate, useOutletContext, useParams, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, NavLink, Outlet, useNavigate, useOutletContext, useParams, useLocation, Navigate } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 import {
   FaCalendarAlt,
@@ -13,8 +13,22 @@ import {
   FaPaperPlane,
   FaUserMd,
   FaFileAlt,
-  FaPen
+  FaPen,
+  FaDownload,
+  FaCheckCircle
 } from 'react-icons/fa';
+import html2pdf from 'html2pdf.js';
+import Login from './Login';
+
+const API_BASE_URL = 'http://localhost:5001';
+
+const ProtectedRoute = ({ children }) => {
+  const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+  if (!isLoggedIn) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+};
 
 function Sidebar() {
   const [isQuestionnaireOpen, setIsQuestionnaireOpen] = useState(true);
@@ -68,6 +82,19 @@ function Sidebar() {
           <FaUserMd className="nav-icon" />
           <span>Staff Management</span>
         </NavLink>
+
+        <div style={{ marginTop: 'auto', padding: '20px 0' }}>
+          <button
+            className="neu-button"
+            style={{ width: '100%', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '10px', justifyContent: 'center' }}
+            onClick={() => {
+              localStorage.removeItem('isLoggedIn');
+              window.location.href = '/login';
+            }}
+          >
+            <span>Logout</span>
+          </button>
+        </div>
       </nav>
     </div>
   );
@@ -847,6 +874,8 @@ function FormsPage() {
   const handleFormClick = (formName) => {
     if (formName === "Patient Questionnaire – Giridhar") {
       navigate('/forms/patient-questionnaire');
+    } else if (formName === "Medical History Form") {
+      navigate('/forms/medical-history');
     }
   };
 
@@ -874,10 +903,504 @@ function FormsPage() {
   );
 }
 
-function DefaultPage() {
+function HealthCalendarPage() {
+  const [appointment, setAppointment] = useState({
+    patientName: '',
+    appointmentDate: '',
+    appointmentTime: '',
+    description: ''
+  });
+
+  const [connectionStatus, setConnectionStatus] = useState('checking');
+
+  useEffect(() => {
+    const verifyConnection = async () => {
+      console.log(`Pinging backend at: ${API_BASE_URL}/api/verify-connection`);
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/verify-connection`, {
+          method: 'GET',
+        });
+        if (response.ok) {
+          console.log('Backend connection successful');
+          setConnectionStatus('online');
+        } else {
+          console.warn(`Backend returned status ${response.status}: ${response.statusText}`);
+          setConnectionStatus('offline');
+        }
+      } catch (error) {
+        console.error('Backend connection error:', error);
+        setConnectionStatus('offline');
+      }
+    };
+
+    verifyConnection();
+  }, []);
+
+  const handleChange = (e) => {
+    setAppointment({ ...appointment, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const response = await fetch(`${API_BASE_URL}/schedule-appointment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(appointment),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        alert(data.message || 'Appointment scheduled and created in Google Calendar successfully!');
+        setAppointment({
+          patientName: '',
+          appointmentDate: '',
+          appointmentTime: '',
+          description: ''
+        });
+      } else {
+        const errorData = await response.json();
+        alert(`Error: ${errorData.message}`);
+      }
+    } catch (error) {
+      console.error('Submission error:', error);
+      alert('Failed to schedule appointment. Please check if the server is running.');
+    }
+  };
+
   return (
     <div className="page-container">
-      <h1>Patient Questionnaire</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h1>Health Calendar</h1>
+        <div className={`server-badge server-${connectionStatus}`}>
+          <div className="status-dot"></div>
+          {connectionStatus === 'checking' ? 'Checking Connection...' :
+            connectionStatus === 'online' ? 'Online' : 'Offline'}
+        </div>
+      </div>
+
+      <div className="neu-card" style={{
+        maxWidth: '500px',
+        width: '100%',
+        margin: '0 auto',
+        padding: '1.5rem',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        border: '1px solid #e2e8f0',
+        borderRadius: '0.5rem'
+      }}>
+        <h2 style={{ marginBottom: '20px', color: 'var(--text-main)', textAlign: 'center' }}>Schedule Appointment</h2>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="form-group">
+            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--text-main)' }}>Patient Name</label>
+            <input
+              type="text"
+              name="patientName"
+              value={appointment.patientName}
+              onChange={handleChange}
+              className="neu-input"
+              style={{ width: '100%', boxSizing: 'border-box' }}
+              placeholder="Enter patient name"
+              required
+            />
+          </div>
+
+          <div className="form-row" style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '1rem'
+          }}>
+            <div className="form-group" style={{ flex: '1 1 180px' }}>
+              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--text-main)' }}>Date</label>
+              <input
+                type="date"
+                name="appointmentDate"
+                value={appointment.appointmentDate}
+                onChange={handleChange}
+                className="neu-input"
+                style={{ width: '100%', boxSizing: 'border-box' }}
+                required
+              />
+            </div>
+            <div className="form-group" style={{ flex: '1 1 180px' }}>
+              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--text-main)' }}>Time</label>
+              <input
+                type="time"
+                name="appointmentTime"
+                value={appointment.appointmentTime}
+                onChange={handleChange}
+                className="neu-input"
+                style={{ width: '100%', boxSizing: 'border-box' }}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--text-main)' }}>Description</label>
+            <textarea
+              name="description"
+              value={appointment.description}
+              onChange={handleChange}
+              className="neu-input"
+              style={{
+                minHeight: '80px',
+                resize: 'vertical',
+                width: '100%',
+                boxSizing: 'border-box'
+              }}
+              placeholder="Brief description of the visit"
+            ></textarea>
+          </div>
+
+          <button type="submit" className="neu-button btn-primary" style={{ width: '100%', padding: '12px', marginTop: '10px' }}>
+            Schedule Appointment
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function MedicalHistoryForm() {
+  const navigate = useNavigate();
+  const reportRef = useRef();
+  const [formData, setFormData] = useState({
+    fullName: '',
+    dob: '',
+    telephone: '',
+    referringPhysician: '',
+    causeOfProblem: '',
+    medicalHistory: {
+      diabetes: false,
+      highBloodPressure: false,
+      heartDisease: false,
+      cancer: false,
+      thyroid: false,
+      asthma: false,
+      other: ''
+    },
+    surgeries: [{ procedure: '', date: '' }],
+    medications: [{ name: '', dosage: '', frequency: '' }]
+  });
+
+  const [formStatus, setFormStatus] = useState('In Progress');
+  const [showToast, setShowToast] = useState(false);
+
+  useEffect(() => {
+    const isCompleted =
+      formData.fullName.trim() !== '' &&
+      formData.dob !== '' &&
+      formData.telephone.trim() !== '' &&
+      formData.referringPhysician.trim() !== '' &&
+      formData.causeOfProblem.trim() !== '' &&
+      (formData.surgeries.some(s => s.procedure.trim() !== '') || formData.surgeries.length === 0) &&
+      (formData.medications.some(m => m.name.trim() !== '') || formData.medications.length === 0);
+
+    setFormStatus(isCompleted ? 'Completed' : 'In Progress');
+  }, [formData]);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleCheckboxChange = (e) => {
+    const { name, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      medicalHistory: { ...prev.medicalHistory, [name]: checked }
+    }));
+  };
+
+  const handleTableChange = (section, index, field, value) => {
+    const updatedSection = [...formData[section]];
+    updatedSection[index][field] = value;
+    setFormData(prev => ({ ...prev, [section]: updatedSection }));
+  };
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
+  const addRow = (section) => {
+    const newRow = section === 'surgeries' ? { procedure: '', date: '' } : { name: '', dosage: '', frequency: '' };
+    setFormData(prev => ({ ...prev, [section]: [...prev[section], newRow] }));
+  };
+
+  const handleDownloadAndEmailReport = async () => {
+    setIsSubmitting(true);
+    const element = reportRef.current;
+
+    // Temporarily apply white background for capture
+    const originalBg = element.style.backgroundColor;
+    const originalShadow = element.style.boxShadow;
+    element.style.backgroundColor = '#ffffff';
+    element.style.boxShadow = 'none';
+
+    const opt = {
+      margin: 10,
+      filename: `Medical_Report_${formData.fullName.replace(/\s+/g, '_')}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    try {
+      // 1. Generate PDF as blob for sending to backend
+      const pdfBlob = await html2pdf().from(element).set(opt).output('blob');
+
+      // 2. Local Download
+      html2pdf().from(element).set(opt).save();
+
+      // 3. Send to Backend
+      const formDataToSend = new FormData();
+      formDataToSend.append('pdf', pdfBlob, opt.filename);
+      formDataToSend.append('fullName', formData.fullName);
+
+      const response = await fetch(`${API_BASE_URL}/send-medical-report`, {
+        method: 'POST',
+        body: formDataToSend
+      });
+
+      if (response.ok) {
+        setToastMessage('Report downloaded and emailed successfully!');
+      } else {
+        setToastMessage('Report downloaded BUT failed to email. Please check server.');
+      }
+    } catch (error) {
+      console.error('Error in PDF/Email process:', error);
+      setToastMessage('An error occurred during process.');
+    } finally {
+      // Restore styles
+      element.style.backgroundColor = originalBg;
+      element.style.boxShadow = originalShadow;
+      setIsSubmitting(false);
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 4000);
+    }
+  };
+
+  return (
+    <div className="page-container questionnaire-page">
+      <div className="page-header" style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <button className="btn btn-secondary" onClick={() => navigate(-1)}>
+          &larr; Back
+        </button>
+
+        <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+          {formStatus === 'Completed' ? (
+            <button
+              className="btn btn-primary"
+              onClick={handleDownloadAndEmailReport}
+              disabled={isSubmitting}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: isSubmitting ? 0.7 : 1 }}
+              title="Download and Email Medical Report"
+            >
+              <FaDownload /> {isSubmitting ? 'Processing...' : 'Download & Email Report'}
+            </button>
+          ) : (
+            <div
+              className="btn btn-disabled"
+              title="Please fill all fields to download"
+              style={{ cursor: 'not-allowed', opacity: 0.6, display: 'flex', alignItems: 'center', gap: '8px' }}
+            >
+              <FaDownload /> Download & Email Report
+            </div>
+          )}
+
+          <div className={`status-badge ${formStatus.toLowerCase().replace(' ', '-')}`} style={{
+            padding: '8px 16px',
+            borderRadius: '20px',
+            fontWeight: 'bold',
+            fontSize: '14px',
+            backgroundColor: formStatus === 'Completed' ? '#dcfce7' : '#fef9c3',
+            color: formStatus === 'Completed' ? '#166534' : '#854d0e',
+            border: `1px solid ${formStatus === 'Completed' ? '#166534' : '#854d0e'}`
+          }}>
+            Status: {formStatus}
+          </div>
+        </div>
+      </div>
+
+      <div className="questionnaire-card" ref={reportRef}>
+        <div className="q-header">
+          <div className="q-hospital-header">
+            <div className="q-logo-name-container">
+              <img src={csLogo} alt="Cedars-Sinai Logo" className="q-hospital-logo" />
+              <div className="q-hospital-info">
+                <h2>CEDARS-SINAI MEDICAL CENTER</h2>
+                <p>PATIENT MEDICAL HISTORY REPORT</p>
+              </div>
+            </div>
+          </div>
+          <h1>MEDICAL HISTORY FORM</h1>
+        </div>
+
+        <section className="report-section">
+          <h3>I. PERSONAL INFORMATION</h3>
+          <div className="report-grid">
+            <div className="report-field">
+              <label>FULL NAME:</label>
+              <input type="text" name="fullName" value={formData.fullName} onChange={handleChange} className="q-input" style={{ flex: 1 }} />
+            </div>
+            <div className="report-field">
+              <label>DATE OF BIRTH:</label>
+              <input type="date" name="dob" value={formData.dob} onChange={handleChange} className="q-input" />
+            </div>
+          </div>
+          <div className="report-grid">
+            <div className="report-field">
+              <label>TELEPHONE:</label>
+              <input type="text" name="telephone" value={formData.telephone} onChange={handleChange} className="q-input" />
+            </div>
+            <div className="report-field">
+              <label>REFERRING PHYSICIAN:</label>
+              <input type="text" name="referringPhysician" value={formData.referringPhysician} onChange={handleChange} className="q-input" />
+            </div>
+          </div>
+        </section>
+
+        <section className="report-section">
+          <h3>II. CAUSE OF CURRENT PROBLEM</h3>
+          <textarea
+            name="causeOfProblem"
+            value={formData.causeOfProblem}
+            onChange={handleChange}
+            className="q-input"
+            style={{ width: '100%', minHeight: '80px', marginTop: '10px' }}
+            placeholder="Describe the reason for your visit..."
+          />
+        </section>
+
+        <section className="report-section">
+          <h3>III. PAST MEDICAL HISTORY</h3>
+          <div className="checkbox-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginTop: '10px' }}>
+            {Object.keys(formData.medicalHistory).filter(k => k !== 'other').map(key => (
+              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', textTransform: 'capitalize' }}>
+                <input type="checkbox" name={key} checked={formData.medicalHistory[key]} onChange={handleCheckboxChange} />
+                {key.replace(/([A-Z])/g, ' $1')}
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <section className="report-section">
+          <h3>IV. PREVIOUS SURGERIES</h3>
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>PROCEDURE / OPERATION</th>
+                <th style={{ width: '150px' }}>DATE</th>
+              </tr>
+            </thead>
+            <tbody>
+              {formData.surgeries.map((row, idx) => (
+                <tr key={idx}>
+                  <td><input type="text" value={row.procedure} onChange={(e) => handleTableChange('surgeries', idx, 'procedure', e.target.value)} className="q-input" style={{ border: 'none', background: 'transparent' }} /></td>
+                  <td><input type="text" value={row.date} onChange={(e) => handleTableChange('surgeries', idx, 'date', e.target.value)} className="q-input" style={{ border: 'none', background: 'transparent' }} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button type="button" onClick={() => addRow('surgeries')} className="btn-add-row">+ Add Procedure</button>
+        </section>
+
+        <section className="report-section">
+          <h3>V. CURRENT MEDICATIONS</h3>
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>MEDICATION NAME</th>
+                <th>DOSAGE</th>
+                <th>FREQUENCY</th>
+              </tr>
+            </thead>
+            <tbody>
+              {formData.medications.map((row, idx) => (
+                <tr key={idx}>
+                  <td><input type="text" value={row.name} onChange={(e) => handleTableChange('medications', idx, 'name', e.target.value)} className="q-input" style={{ border: 'none', background: 'transparent' }} /></td>
+                  <td><input type="text" value={row.dosage} onChange={(e) => handleTableChange('medications', idx, 'dosage', e.target.value)} className="q-input" style={{ border: 'none', background: 'transparent' }} /></td>
+                  <td><input type="text" value={row.frequency} onChange={(e) => handleTableChange('medications', idx, 'frequency', e.target.value)} className="q-input" style={{ border: 'none', background: 'transparent' }} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button type="button" onClick={() => addRow('medications')} className="btn-add-row">+ Add Medication</button>
+        </section>
+
+        <div className="q-footer" style={{ marginTop: '50px', borderTop: '1px solid #000', paddingTop: '20px', display: 'flex', justifyContent: 'space-between' }}>
+          <div>
+            <label style={{ fontWeight: 'bold' }}>PATIENT SIGNATURE:</label>
+            <div style={{ borderBottom: '1px solid #000', width: '300px', height: '30px', marginTop: '10px' }}></div>
+          </div>
+          <div>
+            <label style={{ fontWeight: 'bold' }}>DATE:</label>
+            <div style={{ borderBottom: '1px solid #000', width: '150px', height: '30px', marginTop: '10px' }}></div>
+          </div>
+        </div>
+      </div>
+
+      {showToast && (
+        <div className="toast-notification" style={{
+          position: 'fixed',
+          bottom: '30px',
+          right: '30px',
+          backgroundColor: toastMessage.includes('BUT failed') ? '#991b1b' : '#166534',
+          color: 'white',
+          padding: '12px 24px',
+          borderRadius: '8px',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          zIndex: 1000,
+          animation: 'slideIn 0.3s ease-out'
+        }}>
+          {toastMessage.includes('BUT failed') ? <FaPen /> : <FaCheckCircle />} {toastMessage}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DefaultPage() {
+  const [connectionStatus, setConnectionStatus] = useState('checking');
+
+  useEffect(() => {
+    const verifyConnection = async () => {
+      console.log(`Pinging backend at: ${API_BASE_URL}/api/verify-connection`);
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/verify-connection`, {
+          method: 'GET',
+        });
+        if (response.ok) {
+          console.log('Backend connection successful');
+          setConnectionStatus('online');
+        } else {
+          console.warn(`Backend returned status ${response.status}: ${response.statusText}`);
+          setConnectionStatus('offline');
+        }
+      } catch (error) {
+        console.error('Backend connection error:', error);
+        setConnectionStatus('offline');
+      }
+    };
+
+    verifyConnection();
+  }, []);
+
+  return (
+    <div className="page-container">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+        <h1>Patient Questionnaire</h1>
+        <div className={`server-badge server-${connectionStatus}`}>
+          <div className="status-dot"></div>
+          {connectionStatus === 'checking' ? 'Checking...' :
+            connectionStatus === 'online' ? 'Online' : 'Offline'}
+        </div>
+      </div>
       <p>Welcome to the dashboard. Please select an option from the sidebar.</p>
     </div>
   );
@@ -888,13 +1411,24 @@ function App() {
     <div className="app-theme neu-container">
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<DashboardLayout />}>
+          <Route path="/login" element={<Login />} />
+
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
             <Route index element={<DefaultPage />} />
+            <Route path="health-calendar" element={<HealthCalendarPage />} />
             <Route path="patients" element={<PatientsPage />} />
             <Route path="patients/:id" element={<PatientDetailsPage />} />
             <Route path="manage-forms" element={<FormsPage />} />
             <Route path="bulk-forms" element={<FormsPage />} />
             <Route path="forms/patient-questionnaire" element={<PatientQuestionnaire />} />
+            <Route path="forms/medical-history" element={<MedicalHistoryForm />} />
             <Route path="forms/e-signature" element={<PatientESignature />} />
             <Route path="*" element={<DefaultPage />} />
           </Route>
