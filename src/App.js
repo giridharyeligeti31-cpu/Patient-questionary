@@ -13,22 +13,66 @@ import {
   FaPaperPlane,
   FaUserMd,
   FaFileAlt,
-  FaPen
+  FaPen,
+  FaStethoscope,
+  FaSignOutAlt,
+  FaUser,
+  FaCalendarCheck,
+  FaDesktop,
+  FaCapsules,
+  FaClock,
+  FaTimes,
+  FaSearch
 } from 'react-icons/fa';
+import PhysicianAdvisory from './PhysicianAdvisory';
+import Login from './Login';
 
-function Sidebar() {
+function Sidebar({ onLogout }) {
+  const [isHealthCalendarOpen, setIsHealthCalendarOpen] = useState(true);
   const [isQuestionnaireOpen, setIsQuestionnaireOpen] = useState(true);
 
   return (
     <div className="sidebar neu-sidebar">
       <div className="sidebar-header">
+        <img src={csLogo} alt="Clinic Logo" className="sidebar-logo" />
         <h2>Clinic</h2>
       </div>
       <nav className="nav-menu">
-        <NavLink to="/health-calendar" className={({ isActive }) => "nav-item" + (isActive ? " active" : "")}>
-          <FaCalendarAlt className="nav-icon" />
-          <span>Health Calendar</span>
-        </NavLink>
+        {/* Health Calendar Dropdown */}
+        <div className="nav-group">
+          <div className="nav-group-header" onClick={() => setIsHealthCalendarOpen(!isHealthCalendarOpen)}>
+            <div className="nav-group-title">
+              <FaCalendarAlt className="nav-icon" />
+              <span>Health Calendar</span>
+            </div>
+            <span>{isHealthCalendarOpen ? '▼' : '▶'}</span>
+          </div>
+          {isHealthCalendarOpen && (
+            <div className="nav-subgroup">
+              <NavLink to="/patients" className={({ isActive }) => "nav-subitem" + (isActive ? " active" : "")}>
+                <FaUser className="nav-icon" />
+                <span>Patients</span>
+              </NavLink>
+              <NavLink to="/appointments" className={({ isActive }) => "nav-subitem" + (isActive ? " active" : "")}>
+                <FaCalendarCheck className="nav-icon" />
+                <span>Appointments</span>
+              </NavLink>
+              <NavLink to="/front-desk" className={({ isActive }) => "nav-subitem" + (isActive ? " active" : "")}>
+                <FaDesktop className="nav-icon" />
+                <span>Front Desk</span>
+              </NavLink>
+              <NavLink to="/refill-requests" className={({ isActive }) => "nav-subitem" + (isActive ? " active" : "")}>
+                <FaCapsules className="nav-icon" />
+                <span>Refill Requests</span>
+              </NavLink>
+              <NavLink to="/clinic-logs" className={({ isActive }) => "nav-subitem" + (isActive ? " active" : "")}>
+                <FaClock className="nav-icon" />
+                <span>Clinic Availability Logs</span>
+              </NavLink>
+            </div>
+          )}
+        </div>
+
         <NavLink to="/athena-calendar" className={({ isActive }) => "nav-item" + (isActive ? " active" : "")}>
           <FaCalendarPlus className="nav-icon" />
           <span>Athena Calendar</span>
@@ -64,21 +108,32 @@ function Sidebar() {
           )}
         </div>
 
+        <NavLink to="/physician-advisory" className={({ isActive }) => "nav-item" + (isActive ? " active" : "")}>
+          <FaStethoscope className="nav-icon" />
+          <span>Physician Advisory</span>
+        </NavLink>
+
         <NavLink to="/staff-management" className={({ isActive }) => "nav-item" + (isActive ? " active" : "")}>
           <FaUserMd className="nav-icon" />
           <span>Staff Management</span>
         </NavLink>
       </nav>
+      <div className="sidebar-footer">
+        <button className="neu-button logout-btn" onClick={onLogout}>
+          <FaSignOutAlt className="nav-icon" />
+          <span>Logout</span>
+        </button>
+      </div>
     </div>
   );
 }
 
-function DashboardLayout() {
+function DashboardLayout({ onLogout }) {
   const [patients, setPatients] = useState([]);
 
   return (
     <div className="container">
-      <Sidebar />
+      <Sidebar onLogout={onLogout} />
       <div className="content">
         <Outlet context={{ patients, setPatients }} />
       </div>
@@ -86,51 +141,179 @@ function DashboardLayout() {
   );
 }
 
+function AppointmentsPage() {
+  const [appointments] = useState([]);
+  const [selectedDate, setSelectedDate] = useState(new Date(2026, 2, 3)); // March 3, 2026
+
+  const monthNames = ["January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+
+  const [currentMonth, setCurrentMonth] = useState(monthNames[selectedDate.getMonth()]);
+  const [currentYear, setCurrentYear] = useState(selectedDate.getFullYear());
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const viewedDate = new Date(selectedDate);
+  viewedDate.setHours(0, 0, 0, 0);
+
+  const isPast = viewedDate < today;
+  const isToday = viewedDate.getTime() === today.getTime();
+
+  const currentDay = selectedDate.getDate();
+
+  // Helper to get days in month for the calendar
+  const getDaysInMonth = (month, year) => new Date(year, month + 1, 0).getDate();
+  const getFirstDayOfMonth = (month, year) => new Date(year, month, 1).getDay();
+
+  // We'll show the calendar for the selectedDate's month
+  const daysInMonth = getDaysInMonth(selectedDate.getMonth(), selectedDate.getFullYear());
+  const firstDay = getFirstDayOfMonth(selectedDate.getMonth(), selectedDate.getFullYear());
+
+  const calendarDays = [];
+  for (let i = 0; i < firstDay; i++) {
+    calendarDays.push(null);
+  }
+  for (let i = 1; i <= daysInMonth; i++) {
+    calendarDays.push(i);
+  }
+
+  const handleDateClick = (day) => {
+    if (!day) return;
+    const newDate = new Date(selectedDate);
+    newDate.setDate(day);
+    setSelectedDate(newDate);
+    // Ensure currentMonth (string) stays in sync in case year/month changed
+    setCurrentMonth(monthNames[newDate.getMonth()]);
+    setCurrentYear(newDate.getFullYear());
+  };
+
+  return (
+    <div className="page-container appointments-page-layout">
+      <div className="appointments-main-content">
+        <div className="page-header">
+          <h1>Today's Appointments ({appointments.length})</h1>
+        </div>
+
+        {appointments.length === 0 && (
+          <div className="large-placeholder-box neu-card">
+            <FaCalendarCheck className="placeholder-icon" />
+            <p>No appointments scheduled for {isToday ? 'today' : `${currentMonth} ${currentDay}`}</p>
+          </div>
+        )}
+
+        <div className="scheduled-section">
+          <div className="section-header">
+            <div className="section-title-group">
+              <h2>{isPast ? 'Past Appointments' : 'Scheduled Appointments'}</h2>
+              <span className="current-date-label">{currentMonth} {currentDay}, {currentYear}</span>
+            </div>
+            {!isPast && (
+              <button className="neu-button reminder-btn">
+                Send Reminder (0)
+              </button>
+            )}
+          </div>
+
+          <div className="table-container neu-card">
+            {appointments.length > 0 ? (
+              <table className="patients-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Patient</th>
+                    <th>Reason for Visit</th>
+                    <th>Doctor</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {appointments.map((appt) => (
+                    <tr key={appt.id}>
+                      <td style={{ fontWeight: '700', color: 'var(--primary-accent)' }}>{appt.time}</td>
+                      <td>{appt.patient}</td>
+                      <td>{appt.reason}</td>
+                      <td>{appt.doctor}</td>
+                      <td>
+                        <span className={`status-badge status-${appt.status.toLowerCase()}`}>
+                          {appt.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <div className="empty-table-state">
+                <p>No appointments found for this date</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="appointments-sidebar">
+        <div className="calendar-container neu-card">
+          <div className="calendar-header">
+            <h3>{currentMonth} {currentYear}</h3>
+          </div>
+          <div className="calendar-grid">
+            <div className="calendar-day-label">Su</div>
+            <div className="calendar-day-label">Mo</div>
+            <div className="calendar-day-label">Tu</div>
+            <div className="calendar-day-label">We</div>
+            <div className="calendar-day-label">Th</div>
+            <div className="calendar-day-label">Fr</div>
+            <div className="calendar-day-label">Sa</div>
+
+            {calendarDays.map((day, index) => (
+              <div
+                key={index}
+                className={`calendar-day ${day === currentDay ? 'current-day-highlight' : ''} ${!day ? 'empty-day' : ''}`}
+                onClick={() => handleDateClick(day)}
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PatientsPage() {
   const { patients, setPatients } = useOutletContext();
-  const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    dob: '',
-    countryCode: '+1',
-    phone: '',
-    email: '',
-    formAssigned: 'General Checkup Form'
+    name: '',
+    contact: '',
+    age: '',
   });
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleOpenModal = () => {
-    setIsModalOpen(true);
-  };
-
+  const handleOpenModal = () => setIsModalOpen(true);
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    setFormData({
-      firstName: '',
-      lastName: '',
-      dob: '',
-      countryCode: '+1',
-      phone: '',
-      email: '',
-      formAssigned: 'General Checkup Form'
-    });
+    setFormData({ name: '', contact: '', age: '' });
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (formData.firstName && formData.lastName && formData.dob && formData.phone && formData.email) {
+    if (formData.name && formData.contact && formData.age) {
       setPatients([...patients, {
-        id: Date.now().toString(),
-        name: `${formData.firstName} ${formData.lastName}`,
-        email: formData.email,
-        dob: formData.dob,
-        phone: `${formData.countryCode} ${formData.phone}`,
-        formAssigned: formData.formAssigned,
+        id: (patients.length + 1).toString(), // Using length + 1 as a simple ID for search testing
+        name: formData.name,
+        email: formData.contact,
+        dob: 'N/A',
+        age: formData.age,
+        phone: formData.contact,
+        formAssigned: 'General Checkup Form',
         status: 'In Progress',
         forms: []
       }]);
@@ -138,72 +321,70 @@ function PatientsPage() {
     }
   };
 
-  const handleDelete = (idToDelete) => {
-    setPatients(patients.filter(patient => patient.id !== idToDelete));
-  };
-
-  const handleEdit = (patient) => {
-    console.log("Edit patient clicked:", patient);
-  };
+  const filteredPatients = patients.filter(patient =>
+    patient.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    patient.id.includes(searchQuery)
+  );
 
   return (
     <div className="page-container">
       <div className="page-header">
-        <h1>Patients ({patients.length})</h1>
-        <div className="header-actions">
-          <button className="btn btn-secondary" onClick={() => navigate('/manage-forms')}>Manage form</button>
-          <button className="btn btn-primary" onClick={handleOpenModal}>+ Add patient</button>
+        <div className="header-title-group">
+          <h1>Patients</h1>
+          <span className="patient-count-badge">Total Patients: {patients.length}</span>
+        </div>
+        <button
+          className="neu-button"
+          style={{ backgroundColor: 'var(--primary-accent)', color: 'white' }}
+          onClick={handleOpenModal}
+        >
+          + Add Patient
+        </button>
+      </div>
+
+      <div className="search-bar-container">
+        <div className="neu-input-wrapper">
+          <FaSearch className="search-icon" />
+          <input
+            type="text"
+            className="neu-input search-bar"
+            placeholder="Search by Name or ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
       </div>
 
-      <div className="search-container">
-        <input
-          type="text"
-          className="search-input"
-          placeholder="Search by name, email, or phone"
-        />
-      </div>
-
       <div className="table-container">
-        {patients.length > 0 ? (
+        {patients.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-icon"><FaUsers /></div>
+            <p>No patients in the system. Add your first patient to get started.</p>
+          </div>
+        ) : filteredPatients.length > 0 ? (
           <table className="patients-table">
             <thead>
               <tr>
+                <th>ID</th>
                 <th>Name</th>
-                <th>Email</th>
-                <th>DOB</th>
-                <th>Form Assigned</th>
+                <th>Contact</th>
+                <th>Age</th>
                 <th>Status</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {patients.map((patient) => (
+              {filteredPatients.map((patient) => (
                 <tr key={patient.id}>
+                  <td style={{ fontWeight: '700', color: 'var(--text-secondary)' }}>#{patient.id}</td>
                   <td>
-                    <div className="patient-name-cell" onClick={() => navigate(`/patients/${patient.id}`)} style={{ cursor: 'pointer' }}>
-                      <span className="patient-name">{patient.name}</span>
-                    </div>
+                    <span className="patient-name">{patient.name}</span>
                   </td>
-                  <td>{patient.email}</td>
-                  <td>{patient.dob}</td>
-                  <td>
-                    <span className="form-badge">{patient.formAssigned}</span>
-                  </td>
+                  <td>{patient.phone || patient.email}</td>
+                  <td>{patient.age || 'N/A'}</td>
                   <td>
                     <span className={`status-badge status-${patient.status.toLowerCase().replace(' ', '-')}`}>
                       {patient.status}
                     </span>
-                  </td>
-                  <td>
-                    <div className="action-buttons">
-                      <button className="neu-button btn-primary" style={{ padding: '8px 12px', fontSize: '12px' }}>
-                        Send Questionnaire
-                      </button>
-                      <button className="neu-button btn-secondary" style={{ padding: '8px 12px', fontSize: '12px' }}>
-                        Sync Now
-                      </button>
-                    </div>
                   </td>
                 </tr>
               ))}
@@ -211,120 +392,56 @@ function PatientsPage() {
           </table>
         ) : (
           <div className="empty-state">
-            <p>No patients found. Add a new patient to get started.</p>
+            <p>No results found for "{searchQuery}"</p>
           </div>
         )}
       </div>
 
       {isModalOpen && (
-        <div className="modal-backdrop">
-          <div className="modal-card neu-card">
-            <div className="modal-header">
-              <h2>Add New Patient</h2>
-              <p>Enter patient information to add a new patient to the system.</p>
-            </div>
-
+        <div className="advisory-modal-backdrop">
+          <div className="advisory-modal-card neu-card">
+            <button className="modal-close-btn" onClick={handleCloseModal}><FaTimes /></button>
+            <h2 className="modal-title">Add Patient</h2>
             <form onSubmit={handleSubmit} className="modal-form">
-              <div className="form-row">
-                <div className="form-group half-width">
-                  <label>First Name <span className="required">*</span></label>
-                  <input
-                    type="text"
-                    name="firstName"
-                    value={formData.firstName}
-                    onChange={handleChange}
-                    className="neu-input"
-                    placeholder="First Name"
-                    required
-                  />
-                </div>
-                <div className="form-group half-width">
-                  <label>Last Name <span className="required">*</span></label>
-                  <input
-                    type="text"
-                    name="lastName"
-                    value={formData.lastName}
-                    onChange={handleChange}
-                    className="neu-input"
-                    placeholder="Last Name"
-                    required
-                  />
-                </div>
+              <div className="form-group">
+                <label>Name</label>
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  className="neu-input"
+                  placeholder="Full Name"
+                  required
+                />
               </div>
-
-              <div className="form-row">
-                <div className="form-group half-width">
-                  <label>Email Address <span className="required">*</span></label>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="neu-input"
-                    placeholder="Email Address"
-                    required
-                  />
-                </div>
-                <div className="form-group half-width">
-                  <label>Date of Birth <span className="required">*</span></label>
-                  <input
-                    type="date"
-                    name="dob"
-                    value={formData.dob}
-                    onChange={handleChange}
-                    className="neu-input"
-                    required
-                  />
-                </div>
+              <div className="form-group">
+                <label>Contact (Phone/Email)</label>
+                <input
+                  type="text"
+                  name="contact"
+                  value={formData.contact}
+                  onChange={handleChange}
+                  className="neu-input"
+                  placeholder="Contact details"
+                  required
+                />
               </div>
-
-              <div className="form-row">
-                <div className="form-group half-width phone-group">
-                  <label>Phone Number <span className="required">*</span></label>
-                  <div className="phone-input-wrapper">
-                    <select
-                      name="countryCode"
-                      value={formData.countryCode}
-                      onChange={handleChange}
-                      className="country-select"
-                    >
-                      <option value="+1">+1</option>
-                      <option value="+44">+44</option>
-                      <option value="+91">+91</option>
-                      <option value="+61">+61</option>
-                    </select>
-                    <input
-                      type="tel"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      className="neu-input"
-                      placeholder="Phone Number"
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="form-group half-width">
-                  <label>Form Assigned <span className="required">*</span></label>
-                  <select
-                    name="formAssigned"
-                    value={formData.formAssigned}
-                    onChange={handleChange}
-                    className="country-select form-select"
-                    style={{ width: '100%', paddingLeft: '20px' }}
-                    required
-                  >
-                    <option value="General Checkup Form">General Checkup Form</option>
-                    <option value="Insurance Form">Insurance Form</option>
-                    <option value="Consent Form">Consent Form</option>
-                  </select>
-                </div>
+              <div className="form-group">
+                <label>Age</label>
+                <input
+                  type="number"
+                  name="age"
+                  value={formData.age}
+                  onChange={handleChange}
+                  className="neu-input"
+                  placeholder="Age"
+                  required
+                />
               </div>
-
-              <div className="modal-actions">
-                <button type="button" className="btn btn-cancel" onClick={handleCloseModal}>Cancel</button>
-                <button type="submit" className="btn btn-success">Add Patient</button>
-              </div>
+              <button type="submit" className="neu-button" style={{ backgroundColor: 'var(--primary-accent)', color: 'white', marginTop: '10px' }}>
+                Add Patient
+              </button>
             </form>
           </div>
         </div>
@@ -884,20 +1001,39 @@ function DefaultPage() {
 }
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    localStorage.getItem('isAuthenticated') === 'true'
+  );
+
+  const handleLogin = () => setIsAuthenticated(true);
+  const handleLogout = () => {
+    localStorage.removeItem('isAuthenticated');
+    setIsAuthenticated(false);
+  };
+
   return (
     <div className="app-theme neu-container">
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<DashboardLayout />}>
-            <Route index element={<DefaultPage />} />
-            <Route path="patients" element={<PatientsPage />} />
-            <Route path="patients/:id" element={<PatientDetailsPage />} />
-            <Route path="manage-forms" element={<FormsPage />} />
-            <Route path="bulk-forms" element={<FormsPage />} />
-            <Route path="forms/patient-questionnaire" element={<PatientQuestionnaire />} />
-            <Route path="forms/e-signature" element={<PatientESignature />} />
-            <Route path="*" element={<DefaultPage />} />
-          </Route>
+          {!isAuthenticated ? (
+            <Route path="*" element={<Login onLogin={handleLogin} />} />
+          ) : (
+            <Route path="/" element={<DashboardLayout onLogout={handleLogout} />}>
+              <Route index element={<DefaultPage />} />
+              <Route path="patients" element={<PatientsPage />} />
+              <Route path="patients/:id" element={<PatientDetailsPage />} />
+              <Route path="appointments" element={<AppointmentsPage />} />
+              <Route path="front-desk" element={<div className="page-container"><h1>Front Desk</h1><p>Coming Soon...</p></div>} />
+              <Route path="refill-requests" element={<div className="page-container"><h1>Refill Requests</h1><p>Coming Soon...</p></div>} />
+              <Route path="clinic-logs" element={<div className="page-container"><h1>Clinic Availability Logs</h1><p>Coming Soon...</p></div>} />
+              <Route path="manage-forms" element={<FormsPage />} />
+              <Route path="bulk-forms" element={<FormsPage />} />
+              <Route path="forms/patient-questionnaire" element={<PatientQuestionnaire />} />
+              <Route path="physician-advisory" element={<PhysicianAdvisory />} />
+              <Route path="forms/e-signature" element={<PatientESignature />} />
+              <Route path="*" element={<DefaultPage />} />
+            </Route>
+          )}
         </Routes>
       </BrowserRouter>
     </div>
